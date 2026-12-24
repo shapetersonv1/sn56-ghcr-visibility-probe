@@ -1,0 +1,36 @@
+name: copy-sn56-runtime
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/copy-runtime.yml
+permissions:
+  contents: read
+  packages: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Install skopeo
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq skopeo
+          fi
+          skopeo --version
+      - name: Stream-copy runtime image
+        env:
+          SRC_USER: ShihanChen-fv0
+          SRC_PAT: ${{ secrets.GHCR_READ_PAT }}
+          DEST_USER: ${{ github.actor }}
+          DEST_PAT: ${{ github.token }}
+          DEST_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          skopeo copy --all --retry-times 5 \
+            --src-creds "$SRC_USER:$SRC_PAT" \
+            --dest-creds "$DEST_USER:$DEST_PAT" \
+            "docker://ghcr.io/shihanchen-fv0/sn56-sft-trainer:2.8.0-cu128" \
+            "docker://ghcr.io/$DEST_OWNER/sn56-sft-trainer:2.8.0-cu128"
