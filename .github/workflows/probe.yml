@@ -1,0 +1,26 @@
+name: ghcr-visibility-probe
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build and push two tiny packages
+        env:
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull --platform linux/amd64 hello-world:latest
+          docker tag hello-world:latest "ghcr.io/$OWNER/sn56-probe-unlinked:probe"
+          docker push "ghcr.io/$OWNER/sn56-probe-unlinked:probe"
+          mkdir probe
+          printf 'FROM hello-world\nLABEL org.opencontainers.image.source="https://github.com/%s"\n' "$REPO" > probe/Dockerfile
+          docker build --platform linux/amd64 -t "ghcr.io/$OWNER/sn56-probe-linked:probe" probe
+          docker push "ghcr.io/$OWNER/sn56-probe-linked:probe"
